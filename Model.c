@@ -14,7 +14,7 @@
 // Set up create layer function that will generate the Struct for layers
 // key idea in ML model is layers and how the numbers are passed from layer to layer
 Layer createLayer(int const numInputs, int const numNeurons) {
-    // initialize
+    // initialize random number generator
     static int isSeeded = 0;
     if (isSeeded == 0) {
         // Seed the random var at begining of function so doesnt get looped over and screwed up

@@ -12,6 +12,8 @@ add_library(CMachineLearningLib STATIC
         Model_IO.h
         RawDataInput.c
         RawDataInput.h
+        VisionLayers.h
+        VisionLayers.c
 )
 
 # Allows any project linking this library to use #include "Model.h" directly
