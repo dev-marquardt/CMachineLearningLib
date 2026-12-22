@@ -44,8 +44,10 @@ typedef struct {
 }ConvolutionLayer;
 
 // frees the memory from the convolution layer
-int freeConvolutionLayer(ConvolutionLayer *convolutionLayer);
+int freeConvolutionLayer(ConvolutionLayer *convolutionNetwork, int numLayers);
 
 ConvolutionLayer createConvolutionLayer(int imageHeight, int imageWidth, int stride, int filterCount, int kernelSize);
+
+float ConvolutionPredict(ConvolutionLayer *convolutionNetwork, int numLayers, const float *rawInputs);
 
 #endif //CMACHINELEARNINGLIB_VISIONLAYERS_H

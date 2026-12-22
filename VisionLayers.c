@@ -26,6 +26,9 @@ ConvolutionLayer createConvolutionLayer(int imageHeight, int imageWidth, int str
     // plug in layer specific setups
     layer.numChannels = 3;
 
+    // set up the number of layers
+
+
     // plug in user inputs
     layer.imageHeight = imageHeight;
     layer.imageWidth = imageWidth;
@@ -73,4 +76,38 @@ ConvolutionLayer createConvolutionLayer(int imageHeight, int imageWidth, int str
     }
 
     return layer;
+}
+
+// Free up the memory tied to the convolutional layer
+// In C important because if you dont you may have overflows and crash machine
+int freeConvolutionLayer(ConvolutionLayer *convolutionNetwork, int numLayers) {
+    // itterator to count and make sure all layers of the network is deleted
+    int numDeleteLayers = 0;
+
+    // itterate through the num layes and free them
+    for (int i = 0; i < numLayers; i++) {
+        free(convolutionNetwork[i].weights);
+        free(convolutionNetwork[i].output);
+        free(convolutionNetwork[i].biases);
+
+        convolutionNetwork[i].numChannels = 0;
+        convolutionNetwork[i].numFilters = 0;
+        convolutionNetwork[i].numWeights = 0;
+        convolutionNetwork[i].outHeight = 0;
+        convolutionNetwork[i].outWidth = 0;
+        convolutionNetwork[i].stride = 0;
+        convolutionNetwork[i].kernelSize = 0;
+        convolutionNetwork[i].numFilters = 0;
+
+        numDeleteLayers++;
+    }
+
+    if (numDeleteLayers == numLayers) {
+        return 1;
+    }
+    return 0;
+}
+
+float ConvolutionPredict(ConvolutionLayer *convolutionNetwork, int numLayers, const float *rawInputs) {
+
 }
