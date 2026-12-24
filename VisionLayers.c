@@ -110,4 +110,35 @@ int freeConvolutionLayer(ConvolutionLayer *convolutionNetwork, int numLayers) {
 
 float ConvolutionPredict(ConvolutionLayer *convolutionNetwork, int numLayers, const float *rawInputs) {
 
+    // itterate through each layer (need to go layer by layer)
+    for (int l = 0; l < numLayers; l++) {
+        const float *inputs;
+
+        // Overall setup for the layers, need layer level informataion
+        // if its layer 1 inputs are the raw data inputs
+        // they are raw data inputs becasue no previous layer
+        if (l==0) {
+            inputs = rawInputs;
+        }
+        // if its not the initial layer, inputs are the previous layers outputs
+        // and the previous layer gets passed
+        else if (l > 0) {
+            inputs  = convolutionNetwork[l-1].output;
+        }
+        // Check if layer is the last layer
+        // last layer is the output for the model, so nothing to add
+        int isLastLayer = 0;
+        if(l == (numLayers-1)) {
+            isLastLayer = 1;
+        }
+
+        // for each layer need to loop through for each neuron
+        // each layer is built by list of neurons that are linear equations
+        for (int i = 0; i < convolutionNetwork[l].numFilters; i++) {
+
+        }
+
+    }
+
+    return 0.0;
 }
