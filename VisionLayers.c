@@ -226,3 +226,19 @@ float ConvolutionPredict(ConvolutionLayer *convolutionNetwork, int numLayers, co
 
     return convolutionNetwork[numLayers-1].output[0];
 }
+
+// Implimentation of the training function
+// training function runs a forward pass
+// then utilizes backwards propogation to nudge the weights
+// until getting loce to the target
+void ConvolutionTrain(ConvolutionLayer *convolutionNetwork, int numLayers, const float *rawInputs, float target, float learningRate) {
+
+    // 1) Run a forward pass or "prediction" to populate the inital Layers outputs
+    float prediction = ConvolutionPredict(convolutionNetwork, numLayers, rawInputs);
+
+    // 2a) Backpropagation
+    // Walk Right-to-Left to calculate the error blame -> deltas
+    // Calc all deltas before changing any weights or math breaks down
+    // Math breaks down as you cant backtrach error unless deltas were calculated
+
+}

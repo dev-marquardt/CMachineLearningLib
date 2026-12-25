@@ -56,4 +56,6 @@ ConvolutionLayer createConvolutionLayer(int imageHeight, int imageWidth, int num
 
 float ConvolutionPredict(ConvolutionLayer *convolutionNetwork, int numLayers, const float *rawInputs);
 
+void ConvolutionTrain(ConvolutionLayer *convolutionNetwork, int numLayers, const float *rawInputs, float target, float learningRate);
+
 #endif //CMACHINELEARNINGLIB_VISIONLAYERS_H
