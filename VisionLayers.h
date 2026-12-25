@@ -12,6 +12,12 @@ typedef struct {
     // num filters or output chambers -> Neurons
     int numFilters;
 
+    // num inputs -> Width * Height * Channels
+    int numInputs;
+
+    // num layers -> how many layers build up the image base for the convoplution layer set-up
+    int numLayers;
+
     // Side length of the square -> 3 for 3x3 box
     int kernelSize;
 
@@ -46,7 +52,7 @@ typedef struct {
 // frees the memory from the convolution layer
 int freeConvolutionLayer(ConvolutionLayer *convolutionNetwork, int numLayers);
 
-ConvolutionLayer createConvolutionLayer(int imageHeight, int imageWidth, int stride, int filterCount, int kernelSize);
+ConvolutionLayer createConvolutionLayer(int imageHeight, int imageWidth, int numChannels, int stride, int filterCount, int kernelSize, int numLayers);
 
 float ConvolutionPredict(ConvolutionLayer *convolutionNetwork, int numLayers, const float *rawInputs);
 

@@ -7,9 +7,16 @@
 #include <time.h>
 #include <math.h>
 
+#include "mathFunctions.h"
+
+// Constant set alpha used in leakyReLU
+// slope for negative output in non linear and also used in the derivitive
+// important to keep track of so make const -> doesnt change
+static const float alpha = 0.0f;
+
 // create image convolution layer stuff -> same style as in Model.c
 // setting up the create layer function which will be used in the model function
-ConvolutionLayer createConvolutionLayer(int imageHeight, int imageWidth, int stride, int filterCount, int kernelSize) {
+ConvolutionLayer createConvolutionLayer(int imageHeight, int imageWidth, int numChannels, int stride, int filterCount, int kernelSize, int numLayers) {
 
     // initialize random number generator
     static int isSeeded = 0;
@@ -24,10 +31,14 @@ ConvolutionLayer createConvolutionLayer(int imageHeight, int imageWidth, int str
     ConvolutionLayer layer;
 
     // plug in layer specific setups
-    layer.numChannels = 3;
+    // num channels will be 3 for RGB photo (Red, Gree, Blue)
+    layer.numChannels = numChannels;
 
     // set up the number of layers
+    layer.numLayers = numLayers;
 
+    // set up num inputs
+    layer.numInputs = imageHeight * imageWidth * layer.numChannels;
 
     // plug in user inputs
     layer.imageHeight = imageHeight;
@@ -132,13 +143,86 @@ float ConvolutionPredict(ConvolutionLayer *convolutionNetwork, int numLayers, co
             isLastLayer = 1;
         }
 
-        // for each layer need to loop through for each neuron
-        // each layer is built by list of neurons that are linear equations
+        // for each layer need to loop through for each filter
+        // each filter learns one pattern (ex: an edge or curve) and produces its own 2D output map
+        // output map size for one filter = outHeight * outWidth
         for (int i = 0; i < convolutionNetwork[l].numFilters; i++) {
 
-        }
+            // pull in the filter's bias as the equation includes only 1 bias per filter
+            // same bias is added to every (outY, outX) position that this filter produces
+            float layerBias = convolutionNetwork[l].biases[i];
 
+            // slide the filter across the output grid (top-to-bottom, then left-to-right)
+            // each (outY, outX) pair is one cell in this filter's 2D output feature map
+            for (int outY = 0; outY < convolutionNetwork[l].outHeight; outY++) {
+                for (int outX = 0; outX < convolutionNetwork[l].outWidth; outX++) {
+
+                    // accumulate the dot product for one window placement across ALL input channels
+                    // ex: for a 3x3 kernel on a 3-channel RGB image, this sums 3 * 3 * 3 = 27 products
+                    float dotProduct = 0.0f;
+
+                    // loop over every input channel (ex: R, G, B on layer 0, or prev layer's numFilters on layer 1+)
+                    for (int c = 0; c < convolutionNetwork[l].numChannels; c++) {
+
+                        // loop over every row (ky) and column (kx) inside the kernel window
+                        // ex: for a 3x3 kernel, ky and kx each run 0, 1, 2
+                        for (int ky = 0; ky < convolutionNetwork[l].kernelSize; ky++) {
+                            for (int kx = 0; kx < convolutionNetwork[l].kernelSize; kx++) {
+
+                                // map output position + kernel offset back to the pixel coordinate in the input
+                                // outY * stride / outX * stride = top-left corner of the window on the input
+                                // + ky / + kx = step down/right inside that window
+                                // stays in bounds [0, imageHeight - 1] and [0, imageWidth - 1] because
+                                // outHeight = (imageHeight - kernelSize) / stride + 1 (same for width)
+                                int inY = outY * convolutionNetwork[l].stride + ky;
+                                int inX = outX * convolutionNetwork[l].stride + kx;
+
+                                // flatten 3D input coordinate (c, inY, inX) -> 1D array index using CHW (channel-first) layout:
+                                // c * (imageHeight * imageWidth) -> jump to the start of channel c's 2D image
+                                // inY * imageWidth               -> jump to row inY inside that channel
+                                // + inX                          -> move to column inX inside that row
+                                int inputIndex = c * (convolutionNetwork[l].imageHeight * convolutionNetwork[l].imageWidth) + inY * convolutionNetwork[l].imageWidth + inX;
+
+                                // flatten 4D weight coordinate (i, c, ky, kx) -> 1D array index matching numWeights allocation:
+                                // i * (numChannels * kernelSize * kernelSize) -> jump to filter i's weights
+                                // c * (kernelSize * kernelSize)               -> jump to channel c's kernel slice for that filter
+                                // ky * kernelSize                             -> jump to row ky inside that kernel
+                                // + kx                                        -> move to column kx inside that row
+                                int weightIndex = i * (convolutionNetwork[l].numChannels * convolutionNetwork[l].kernelSize * convolutionNetwork[l].kernelSize) + c * (convolutionNetwork[l].kernelSize * convolutionNetwork[l].kernelSize) + ky * convolutionNetwork[l].kernelSize + kx;
+
+                                // same dot product idea as Model.c, just over this local 3D window instead of all inputs
+                                dotProduct += inputs[inputIndex] * convolutionNetwork[l].weights[weightIndex];
+                            }
+                        }
+                    }
+
+                    // linear regression output -> follows the linear equation base found in model
+                    // sum(weight * input across full window and all channels) + filter bias = Z
+                    float z = dotProduct + layerBias;
+
+                    // flatten 3D output coordinate (i, outY, outX) -> 1D array index using CHW layout:
+                    // i * (outHeight * outWidth) -> jump to filter i's output feature map
+                    // outY * outWidth            -> jump to row outY inside that feature map
+                    // + outX                     -> move to column outX inside that row
+                    // matches the CHW input layout so layer l+1 can read this directly as its inputs
+                    // (as long as layer l+1 uses numChannels = prev.numFilters, imageHeight = prev.outHeight, imageWidth = prev.outWidth)
+                    int outputIndex = i * (convolutionNetwork[l].outHeight * convolutionNetwork[l].outWidth) + outY * convolutionNetwork[l].outWidth + outX;
+
+                    // if its last layer set that layers output to the linear regresion
+                    if (isLastLayer) {
+                        convolutionNetwork[l].output[outputIndex] = z;
+                    }
+
+                    // if its any other layer must turn the linear output into a non-linear output
+                    // using LeakyReLU() to turn each input into a into a non linear and eaasier to derive output to pass into the next layer
+                    // if you pass the linear output into the next layers linear equ it will fall apart
+                    else {
+                        convolutionNetwork[l].output[outputIndex] = leakyRELU(z, alpha);
+                    }
+                }
+            }
+        }
     }
 
-    return 0.0;
+    return convolutionNetwork[numLayers-1].output[0];
 }

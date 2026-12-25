@@ -102,7 +102,7 @@ float Predict(Layer *network, int numLayers, const float *rawInputs) {
             // Ex: (a,b,c), (d,e,f) -> linear regression equ = (ad + be+ cf) + b
             // dot product of vectors = (ad) + (be) + (cf)
             // they happen to be the same with how this software is structured
-            float dotProduct = 0.0;
+            float dotProduct = 0.0f;
             for(int j = 0; j < network[l].numInputs; j++) {
                 dotProduct += (inputs[j]*network[l].weights[i * network[l].numInputs + j]);
             }

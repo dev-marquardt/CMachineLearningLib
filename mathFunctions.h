@@ -11,8 +11,8 @@ float stdev(float *data, float mean, int length);
 
 float zScore(float x, float mean, float stdev);
 
-float leakyRELU();
+float leakyRELU(float z, float alpha);
 
-float derRELU();
+float derRELU(float alpha);
 
 #endif //CFD_ML_MATHFUNCTIONS_H

@@ -41,3 +41,29 @@ float zScore(float x, float mean, float stdev) {
 
     return z;
 }
+
+float leakyRELU(float z, float alpha) {
+    float output = 0.0f;
+
+    if (z > 0) {
+        output = z;
+    }
+    else if (z <= 0) {
+        output = alpha * z;
+    }
+
+    return output;
+}
+
+float derRelu(float z, float alpha) {
+    float output = 0.0f;
+
+    if (z > 0) {
+        output = 1;
+    }
+    else if (z <= 0) {
+        output = alpha;
+    }
+
+    return output;
+}
