@@ -47,6 +47,10 @@ typedef struct {
     // size: numFilters*outHeight*outWidth
     float *output;
 
+    // Training specific usage, holds error blame for each output
+    // size: numFilters*outHeight*outWidth
+    float *deltas;
+
 }ConvolutionLayer;
 
 // frees the memory from the convolution layer

@@ -66,6 +66,8 @@ ConvolutionLayer createConvolutionLayer(int imageHeight, int imageWidth, int num
 
     int numOutputs = layer.numFilters * outputHeightSize * outputWidthSize;
     layer.output = calloc(numOutputs, sizeof (float));
+    // Training specific usage -> same size as output so every position holds its error blame
+    layer.deltas = calloc(numOutputs, sizeof (float));
 
     // initilize bounds for the weights
     // Creating limits to generate for the weights, [-limit, limit] -> WeightLimit = limit
@@ -100,6 +102,7 @@ int freeConvolutionLayer(ConvolutionLayer *convolutionNetwork, int numLayers) {
         free(convolutionNetwork[i].weights);
         free(convolutionNetwork[i].output);
         free(convolutionNetwork[i].biases);
+        free(convolutionNetwork[i].deltas);
 
         convolutionNetwork[i].numChannels = 0;
         convolutionNetwork[i].numFilters = 0;
@@ -241,4 +244,87 @@ void ConvolutionTrain(ConvolutionLayer *convolutionNetwork, int numLayers, const
     // Calc all deltas before changing any weights or math breaks down
     // Math breaks down as you cant backtrach error unless deltas were calculated
 
+    // loop backwards through the layers
+    for (int l = numLayers - 1; l >= 0; l--) {
+        // check if on last later (which is the output layer)
+        if (l == numLayers - 1) {
+            // for the output layer delata is the raw (output - truth)
+            // Positive = high, negative = guess low
+            convolutionNetwork[l].deltas[0] = prediction - target;
+        }
+        else {
+            // if not the output layer, take the previous next layers
+            // output and bring it back to the previous layer
+            // fundimental idea of backprop which is pushing blame up the layers
+
+            // pulls the next layer to use for backprop
+            ConvolutionLayer *nextLayer = &convolutionNetwork[l+1];
+
+            // clear this layer's deltas before adding error back into them
+            // need to reset to 0 so overlapping windows and old runs do not stack up
+            int numOutputs = convolutionNetwork[l].numFilters * convolutionNetwork[l].outHeight * convolutionNetwork[l].outWidth;
+            for (int i = 0; i < numOutputs; i++) {
+                convolutionNetwork[l].deltas[i] = 0.0f;
+            }
+
+            // step through the next layer's filters
+            for (int f = 0; f < (*nextLayer).numFilters; f++) {
+
+                // step through every (outY, outX) cell in filter f's 2D output map
+                for (int outY = 0; outY < (*nextLayer).outHeight; outY++) {
+                    for (int outX = 0; outX < (*nextLayer).outWidth; outX++) {
+
+                        // flatten 3D output coordinate (f, outY, outX) -> 1D array index using CHW layout
+                        // matches outputIndex in ConvolutionPredict
+                        int nextOutputIndex = f * ((*nextLayer).outHeight * (*nextLayer).outWidth) + outY * (*nextLayer).outWidth + outX;
+
+                        // error blame coming from this position in the next layer
+                        float nextDelta = (*nextLayer).deltas[nextOutputIndex];
+
+                        // step through every input channel of the next layer (matches current layer's filters)
+                        for (int c = 0; c < (*nextLayer).numChannels; c++) {
+
+                            // step through every row (ky) and column (kx) inside the kernel window
+                            for (int ky = 0; ky < (*nextLayer).kernelSize; ky++) {
+                                for (int kx = 0; kx < (*nextLayer).kernelSize; kx++) {
+
+                                    // map next layer's output position + kernel offset back to this layer's output position
+                                    int inY = outY * (*nextLayer).stride + ky;
+                                    int inX = outX * (*nextLayer).stride + kx;
+
+                                    // flatten 3D coordinate (c, inY, inX) -> 1D array index using CHW layout
+                                    // matches inputIndex in ConvolutionPredict
+                                    int inputIndex = c * ((*nextLayer).imageHeight * (*nextLayer).imageWidth) + inY * (*nextLayer).imageWidth + inX;
+
+                                    // flatten 4D weight coordinate (f, c, ky, kx) -> 1D array index matching numWeights allocation
+                                    // matches weightIndex in ConvolutionPredict
+                                    int weightIndex = f * ((*nextLayer).numChannels * (*nextLayer).kernelSize * (*nextLayer).kernelSize) + c * ((*nextLayer).kernelSize * (*nextLayer).kernelSize) + ky * (*nextLayer).kernelSize + kx;
+
+                                    // add up how wrong filter f was at (outY, outX)
+                                    // Multiply that with how much influence this position had on the next layer
+                                    // Think of it like back tracking error
+                                    // use += because one position can feed into multiple overlapping kernel windows
+                                    convolutionNetwork[l].deltas[inputIndex] += nextDelta * (*nextLayer).weights[weightIndex];
+
+                                } // end kx loop
+                            } // end ky loop
+                        } // end channel loop
+                    } // end outputX
+                } // end outputY
+            } // end layer
+
+            // multiply each accumulated error by the activation slope after all windows finish adding in
+            for (int i = 0; i < numOutputs; i++) {
+                // Error for the next layer is influencd by the previous layer
+                // when working back, you have the output hidden by leakyReLU
+                // run that through the derivitive to get slope and then mult by error to get the inherited error
+                float a = convolutionNetwork[l].output[i];
+
+                // hold the der of leakyReLU -> switched from tanh
+                float deriv = derRELU(a, alpha);
+
+                convolutionNetwork[l].deltas[i] *= deriv;
+            }
+        } // end else
+    } // end layer loop
 }

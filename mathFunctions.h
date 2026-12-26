@@ -13,6 +13,6 @@ float zScore(float x, float mean, float stdev);
 
 float leakyRELU(float z, float alpha);
 
-float derRELU(float alpha);
+float derRELU(float z, float alpha);
 
 #endif //CFD_ML_MATHFUNCTIONS_H

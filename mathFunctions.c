@@ -55,7 +55,7 @@ float leakyRELU(float z, float alpha) {
     return output;
 }
 
-float derRelu(float z, float alpha) {
+float derRELU(float z, float alpha) {
     float output = 0.0f;
 
     if (z > 0) {
